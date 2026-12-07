@@ -11,14 +11,17 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
+│   ├── src/views/MailingWorkbench.vue   联合寄送续办工作台（/mailing）
 │   ├── src/data/modules.ts              18个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/mailing.py   联合寄送续办固定业务路由（/api/mailing/*）
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/mailing.py  联合寄送批次/寄件/续办凭证状态流转
 │   ├── app/services/base.py     共享服务骨架
-│   └── app/store.py          内存数据仓库与示例数据
+│   └── app/store.py          内存数据仓库与示例数据（含跨模块事务 edit_many）
 ├── .gitignore
 └── docker-compose.yml
 ```
@@ -75,3 +78,14 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+- 固定业务路径（如 `/api/mailing/*`）在 `app/routers/__init__.py` 中排在动态 `/api/{module}` 之前注册，避免被通配路由抢占。
+
+## 联合寄送续办（年报投递失败恢复）
+
+年报联合寄送失败后，按联防联合寄送件续办，独立于 18 个通用模块之外：
+
+- 数据落在 `mailing_batch`（寄送批次）、`mailing_item`（逐单位寄件）、`renewal_voucher`（续办凭证）三个存储模块。
+- 重开批次时只为原批次内**联防组织非空且未投递**的单位逐个生成可核销的续办凭证；联防组织为空的单位本轮无件可寄，不产生凭证也不产生寄件。
+- 已投递材料保留当时地址和签收件，补地址只作用于未投递件；每个联防单位限发一次同版材料，旧发件回包在途时可查得原寄件而不重复发件。
+- 跨境联防工作台凭原续办凭证登记本站收发并完成补寄签认，全部凭证签认后批次自动收尾为「续办完成」。
+- 前端入口：侧边栏「联合寄送续办」（`/mailing`），以及「年度总结」「跨境联防」工作台顶部的恢复入口横幅。

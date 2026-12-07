@@ -29,3 +29,11 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+
+
+class AddressPayload(BaseModel):
+    address: str
+
+
+class NotePayload(BaseModel):
+    note: str = Field(default="")

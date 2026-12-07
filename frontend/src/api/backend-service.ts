@@ -1,4 +1,4 @@
-import { request } from './client'
+import { fetchJson, request } from './client'
 import { moduleMeta } from '@/data/modules'
 import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
 
@@ -68,3 +68,91 @@ export async function loadOverview(): Promise<OverviewResult> {
   if (!response.ok) throw new Error('运营概览读取失败')
   return await response.json()
 }
+
+// ── 联合寄送续办（年报投递失败后按联防联合寄送件续办）──
+
+export type MailingBatch = {
+  id: number
+  status: string
+  批次编号: string
+  材料名称: string
+  材料版本: string
+  关联总结: string
+  发起秘书: string
+  发起日期: string
+  备注说明: string
+  [field: string]: string | number | boolean
+}
+
+export type MailingItem = {
+  id: number
+  status: string
+  批次编号: string
+  单位名称: string
+  联防组织: string
+  投递状态: string
+  原始地址: string
+  当前地址: string
+  原寄件编号: string
+  签收件: string
+  是否已投递: boolean
+  续办说明: string
+  [field: string]: string | number | boolean
+}
+
+export type RenewalVoucher = {
+  id: number
+  status: string
+  凭证编号: string
+  批次编号: string
+  材料名称: string
+  材料版本: string
+  单位名称: string
+  联防组织: string
+  关联寄件id: number
+  原寄件编号: string
+  续办地址: string
+  新寄件编号: string
+  签收件: string
+  收发登记: string
+  处理方式: string
+  [field: string]: string | number | boolean
+}
+
+export type BatchDetail = {
+  batch: MailingBatch
+  items: MailingItem[]
+  vouchers: RenewalVoucher[]
+  eligible_units: number
+  no_org_units: string[]
+  delivered_units: string[]
+  voucher_summary: Record<string, number>
+}
+
+async function mailingAction(path: string, body?: Record<string, string>): Promise<ActionResult> {
+  const response = await request(`/api/mailing${path}`, {
+    method: 'POST',
+    body: JSON.stringify(body ?? {}),
+  })
+  return await response.json()
+}
+
+export async function fetchBatchDetail(batchId: number): Promise<BatchDetail> {
+  return fetchJson<BatchDetail>(`/api/mailing/batches/${batchId}`)
+}
+
+export const supplementAddress = (itemId: number, address: string) =>
+  mailingAction(`/items/${itemId}/address`, { address })
+
+export const reopenBatch = (batchId: number) => mailingAction(`/batches/${batchId}/reopen`)
+
+export const issueVoucher = (voucherId: number) => mailingAction(`/vouchers/${voucherId}/issue`)
+
+export const traceOriginal = (voucherId: number) =>
+  mailingAction(`/vouchers/${voucherId}/trace-original`)
+
+export const registerStationReceipt = (voucherId: number, note: string) =>
+  mailingAction(`/vouchers/${voucherId}/station-receipt`, { note })
+
+export const signoffVoucher = (voucherId: number, note: string) =>
+  mailingAction(`/vouchers/${voucherId}/signoff`, { note })

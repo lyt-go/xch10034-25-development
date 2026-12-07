@@ -45,6 +45,28 @@ class Store:
             finally:
                 self.active.reset(token)
 
+    @contextmanager
+    def edit_many(self, modules):
+        """跨模块写事务：在同一连接里锁定并回写多个模块的记录。
+
+        活动上下文携带 {模块: 记录快照} 映射，rows() 优先命中事务内快照，
+        提交时统一写回，保证联合寄送这类跨存储业务的一致性。
+        """
+        ordered = list(dict.fromkeys(modules))
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            snapshots = {name: self.read(db, name) for name in ordered}
+            token = self.active.set((db, ordered[0], snapshots))
+            try:
+                yield
+                for name in ordered:
+                    db.execute(
+                        "UPDATE modules SET records=? WHERE name=?",
+                        (json.dumps(snapshots[name], ensure_ascii=False), name),
+                    )
+            finally:
+                self.active.reset(token)
+
     @staticmethod
     def read(db, module):
         row = db.execute(
@@ -59,6 +81,11 @@ class Store:
         active = self.active.get()
         if active:
             db, current, records = active
+            if isinstance(records, dict):
+                # edit_many：跨模块事务快照，命中则用内存中的同一份记录。
+                if module in records:
+                    return records[module]
+                return self.read(db, module)
             return records if module == current else self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)

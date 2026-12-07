@@ -28,6 +28,21 @@
       </span>
     </p>
 
+    <!-- 年度总结档案页 / 跨境联防工作台：恢复联合寄送续办入口 -->
+    <div v-if="meta.key === 'annual_summary' || meta.key === 'cross_border'" class="mailing-entry" data-testid="mailing-entry">
+      <div class="mailing-entry-text">
+        <strong>联合寄送续办</strong>
+        <span>
+          {{ meta.key === 'annual_summary'
+            ? '年报投递失败后可在此恢复联合寄送，按联防单位生成可逐个核销的续办凭证。'
+            : '进入联防工作台用原寄送续办凭证登记本站收发，并完成补寄签认。' }}
+        </span>
+      </div>
+      <RouterLink class="btn primary" to="/mailing">
+        {{ meta.key === 'annual_summary' ? '恢复联合寄送' : '进入联防收发登记' }}
+      </RouterLink>
+    </div>
+
     <form class="filter-bar" @submit.prevent="reload">
       <label v-for="field in filterFields" :key="field" class="filter-item">
         <span>{{ field }}</span>
@@ -192,3 +207,20 @@ async function reload() {
 
 onMounted(reload)
 </script>
+
+<style scoped>
+.mailing-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: #eef4ff;
+  border: 1px solid #c7d7fe;
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+.mailing-entry-text { display: flex; flex-direction: column; gap: 2px; }
+.mailing-entry-text span { color: var(--muted); font-size: 12px; }
+.mailing-entry .btn { text-decoration: none; white-space: nowrap; }
+</style>
